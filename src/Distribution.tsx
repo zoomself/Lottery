@@ -1,51 +1,9 @@
 import { lazy, useState } from 'react'
 import { histogram, type Analysis, numbers, width } from './analysis/stats'
-import { issue, pad, type Draw } from './model'
+import { pad } from './model'
 import { NumberPicker } from './Picker'
 
 const Chart = lazy(() => import('./Chart'))
-
-function specialOf(d: Draw) { return d.balls[6].n }
-
-function SpecialGaps({ data }: { data: Analysis }) {
-  const { rows, breaks, specialGaps } = data
-  const pairs: { from: Draw; to: Draw; gap: number }[] = []
-  for (let i = 1, g = 0; i < rows.length; i++) {
-    if (breaks[i]) continue
-    pairs.push({ from: rows[i - 1], to: rows[i], gap: specialGaps[g++] })
-  }
-  const latest = pairs.at(-1)
-  const avg = specialGaps.length ? specialGaps.reduce((a, b) => a + b, 0) / specialGaps.length : 0
-  const freq = Array.from({ length: 49 }, () => 0)
-  for (const gap of specialGaps) freq[gap]++
-  const common = specialGaps.length ? freq.indexOf(Math.max(...freq)) : 0
-  return <section className="panel gapPanel">
-    <div className="heading">
-      <h2>相邻特码差值</h2>
-      <small>两期特码号码差的绝对值 · 共 {specialGaps.length} 对连续期次</small>
-    </div>
-    {specialGaps.length ? <>
-      <div className="metrics">
-        <div>最近相差<strong>{latest!.gap}<small>号</small></strong></div>
-        <div>平均相差<strong>{avg.toFixed(1)}<small>号</small></strong></div>
-        <div>最常见<strong>{common}<small>号</small></strong></div>
-        <div>最大相差<strong>{Math.max(...specialGaps)}<small>号</small></strong></div>
-      </div>
-      {latest && <p className="note gapLead">
-        {issue(latest.from)} 期特码 {pad(specialOf(latest.from))}，{issue(latest.to)} 期特码 {pad(specialOf(latest.to))}，相差 {latest.gap}。
-      </p>}
-      <Chart title="出现次数" labels={freq.map((_, i) => String(i))} values={freq} unit="次" />
-      <div className="gapList">
-        {pairs.toReversed().slice(0, 8).map(({ from, to, gap }) =>
-          <div key={issue(to)}>
-            <span>{issue(from)} → {issue(to)}</span>
-            <span>{pad(specialOf(from))} → {pad(specialOf(to))}</span>
-            <b>相差 {gap}</b>
-          </div>)}
-      </div>
-    </> : <p className="empty">当前范围没有连续期次，无法计算相邻特码差值。</p>}
-  </section>
-}
 
 export function Distribution({ data }: { data: Analysis }) {
   const { groups, counts, mode, rows, pairs, sums, spans, runs, repeats } = data
@@ -66,7 +24,6 @@ export function Distribution({ data }: { data: Analysis }) {
         </div>
       </section>)}
     </div>
-    <SpecialGaps data={data} />
     {mode === '特码' ? <p>每期只有一个特码，切换至「全部」或「平码」可查看多号码组合。</p> : <>
       <div className="combos">
         {([['和值', sums, 10, '横轴为区间下限，每 10 一组'], ['跨度', spans, 1, '最大号码减最小号码'],

@@ -1,17 +1,15 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { Activity, ChartColumn, ChartSpline, ChevronRight, CircleHelp, Dices, History, Target } from 'lucide-react'
-import { beforeIssue, comparable, issue, regions, type Draw, type Index, type Mode, type Region, type YearInfo } from './model'
+import { Activity, ChartColumn, ChartSpline, ChevronRight, CircleHelp, History } from 'lucide-react'
+import { comparable, issue, regions, type Draw, type Index, type Mode, type Region, type YearInfo } from './model'
 import { analyze } from './analysis/stats'
 import { Balls, Options, Records } from './Controls'
 import { IssuePicker, Picker } from './Picker'
 import { Sheet, useSheet } from './Sheet'
 import { Numbers } from './Numbers'
 import { Distribution } from './Distribution'
-import { Reference } from './Reference'
-import { Forecast } from './Forecast'
 
-const tabs = ['号码分析', '特码推演', '组合分布', '随机性对照', '历史开奖'] as const
-const icons = [ChartSpline, Target, ChartColumn, Dices, History]
+const tabs = ['号码分析', '组合分布', '历史开奖'] as const
+const icons = [ChartSpline, ChartColumn, History]
 type Tab = typeof tabs[number]
 type Archive = { years: YearInfo[]; draws: Draw[] }
 const cache = new Map<Region, Archive>()
@@ -96,23 +94,12 @@ function RegionView({ type, tab, setTab }: {
     return () => { active = false }
   }, [type, archive])
   const latest = archive?.draws.at(-1)
-  const home = tab === '号码分析'
   const stamp = archive && new Date(archive.years[0].updated).toLocaleString('sv-SE',
     { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' })
   return <>
     {failed ? <div role="alert" className="panel empty">本地开奖数据加载失败。<button onClick={() => { fail(false); retry(attempt + 1) }}>重试</button></div>
-      : !latest || !archive ? <div className="panel empty" role="status">正在加载{regions[type]}开奖数据…</div> : <>
-        {home && <section className="panel latest">
-          <div className="latestTitle">
-            <span><i />最新开奖</span>
-            <h1>{latest.year} 年第 {String(latest.period).padStart(3, '0')} 期</h1>
-            <small>{latest.date}</small>
-          </div>
-          <Balls draw={latest} />
-          <button className="link" onClick={() => setTab('历史开奖')}>历史开奖<ChevronRight size={16} /></button>
-        </section>}
-        <Dashboard {...{ type, tab, ...archive, full }} />
-      </>}
+      : !latest || !archive ? <div className="panel empty" role="status">正在加载{regions[type]}开奖数据…</div>
+      : <Dashboard {...{ type, tab, ...archive, full, latest, setTab }} />}
     <footer>
       <button className="help" onClick={e => help.open(e.currentTarget)}><CircleHelp size={17} />数据说明</button>
     </footer>
@@ -124,16 +111,16 @@ function RegionView({ type, tab, setTab }: {
         </p>
         <p>来自 49208.com 的历史记录，非实时开奖。每期前 6 个为平码，最后 1 个为特码。生肖、波色、五行按当期开奖记录展示。</p>
         <p>打开页面默认只统计澳门彩票。切换彩种后，最新开奖、图表和历史记录都只显示当前彩种。香港 2002 年 7 月才改用 49 个号码，2002 年及以前仅供历史查询。重复或乱序的日期可能不显示，期次以年份和期号排序。</p>
-        <p>出现率是所选号码出现的期数占样本期数的比例。遗漏只计算选定范围内连续未出现的期数，含首尾；缺期会中断连续统计。滚动出现率按每个完整窗口计算。相邻特码差值是连续两期特码号码差的绝对值，例如上期 10、本期 20，相差 10。</p>
-        <p>特码推演里的前十推荐取当前统计范围推演排序的前 10 个号，放在下期特码概率下面。回看日期只切换推演和推荐，查看当时只用此前开奖做出的结果，以及该期开奖对照。购买回测、上期特码加减幅度和遗漏出现率也在特码推演里。加减幅度可选 1 至 24，用来对照这段样本的回测净收益。特码推演把频率、遗漏、重号、平码带出和属性转移合成 01–49 的概率，再用向前滚动的历史回测对照均匀分布。遗漏统计按当时已连续未出的期数分组，看下一期特码出现率。历史开奖页会按当前统计范围，把每期特码依次投进对应号码的桶里，方便看完整过程。更新时间表示最近一期所在数据文件的变更时间（北京时间）。历史统计和回测都不代表未来结果。</p>
-        <p>仅供历史统计与回测，不代表未来开奖结果。</p>
+        <p>统计范围放在页面上方，号码分析、组合分布和历史开奖共用这一范围。出现率是所选号码出现的期数占样本期数的比例。遗漏只计算选定范围内连续未出现的期数，含首尾；缺期会中断连续统计。滚动出现率按每个完整窗口计算。</p>
+        <p>更新时间表示最近一期所在数据文件的变更时间（北京时间）。历史统计不代表未来开奖结果。</p>
+        <p>仅供历史统计，不代表未来开奖结果。</p>
       </div>
     </Sheet>
   </>
 }
 
-function Dashboard({ type, tab, years, draws, full }: Archive & {
-  type: Region; tab: Tab; full?: Draw[]
+function Dashboard({ type, tab, years, draws, full, latest, setTab }: Archive & {
+  type: Region; tab: Tab; full?: Draw[]; latest: Draw; setTab: (v: Tab) => void
 }) {
   const [mode, setMode] = useState<Mode>('特码')
   const [scope, setScope] = useState('100')
@@ -141,11 +128,7 @@ function Dashboard({ type, tab, years, draws, full }: Archive & {
   const [n, select] = useState(draws.at(-1)!.balls[6].n)
   const [from, setFrom] = useState(issue(draws.at(-100) ?? draws[0]))
   const [to, setTo] = useState(issue(draws.at(-1)!))
-  const [asOf, setAsOf] = useState<string | null>(null)
-  const [span, setSpan] = useState(5)
   const history = tab === '历史开奖'
-  const predicting = tab === '特码推演'
-  const lookback = predicting ? asOf : null
   const range = history && archiveYear ? archiveYear : scope
   const [loaded, setLoaded] = useState(draws)
   const [failed, fail] = useState(false)
@@ -153,9 +136,9 @@ function Dashboard({ type, tab, years, draws, full }: Archive & {
   const needed = useMemo(() => {
     const valid = years.filter(y => comparable(type, y.year))
     if (history && archiveYear) return years.filter(y => y.year === +archiveYear)
-    if (predicting || lookback || range === 'all' || range === 'custom') return valid
+    if (range === 'all' || range === 'custom') return valid
     return +range > 1900 ? years.filter(y => y.year === +range) : recent(valid, +range)
-  }, [years, range, type, predicting, lookback, history, archiveYear])
+  }, [years, range, type, history, archiveYear])
   const pending = useMemo(() => {
     const ready = new Set(loaded.map(d => d.year))
     return needed.filter(y => !ready.has(y.year))
@@ -171,14 +154,9 @@ function Dashboard({ type, tab, years, draws, full }: Archive & {
   }, [type, pending, retry])
   const modern = useMemo(() => {
     const source = full?.length ? full : loaded
-    const rows = source.filter(d => comparable(type, d.year))
-    return lookback ? beforeIssue(rows, lookback) : rows
-  }, [type, loaded, full, lookback])
-  const comparableDraws = useMemo(() => (full?.length ? full : loaded).filter(d => comparable(type, d.year)),
-    [type, loaded, full])
-  const forecastHistory = useMemo(() => beforeIssue(comparableDraws, lookback), [comparableDraws, lookback])
-  const waiting = (predicting && !full?.length)
-    || (!!pending.length && !(full?.length && pending.every(y => comparable(type, y.year))))
+    return source.filter(d => comparable(type, d.year))
+  }, [type, loaded, full])
+  const waiting = !!pending.length && !(full?.length && pending.every(y => comparable(type, y.year)))
   const rows = useMemo(() => {
     if (waiting) return []
     if (range === 'custom') return modern.filter(d => issue(d) >= from && issue(d) <= to)
@@ -186,15 +164,13 @@ function Dashboard({ type, tab, years, draws, full }: Archive & {
     if (+range > 1900) return (comparable(type, +range) ? modern : loaded).filter(d => d.year === +range)
     return modern.slice(-Number(range))
   }, [modern, loaded, waiting, range, from, to, type])
-  const data = useMemo(() => history || predicting ? null : analyze(rows, mode), [rows, mode, history, predicting])
+  const data = useMemo(() => history ? null : analyze(rows, mode), [rows, mode, history])
   const customRows = modern.length ? modern : loaded.filter(d => comparable(type, d.year))
   const gaps = years.flatMap(y => y.gaps.map(p => `${y.year}-${String(p).padStart(3, '0')}`))
     .filter(id => rows.length && (id >= issue(rows[0]) || ((range === 'all' || +range > 1900) && +id.slice(0,4) === rows[0].year)) && id <= issue(rows.at(-1)!))
-  const key = `${mode}:${range}:${from}:${to}:${lookback ?? 'next'}`
-  const target = lookback ? comparableDraws.find(d => issue(d) === lookback) : undefined
-  const windowed = +range >= 30 && +range <= 300
+  const key = `${mode}:${range}:${from}:${to}`
   return <>
-    <div className="filters">
+    <div className="filters scope">
       <label>统计范围
         <Picker label="统计范围" value={range} change={v => {
           if (+v > 1900 && !comparable(type, +v)) setArchiveYear(v)
@@ -218,25 +194,26 @@ function Dashboard({ type, tab, years, draws, full }: Archive & {
             change={v => { setTo(v); if (v < from) setFrom(v) }} />
         </label>
       </div>}
-      {!predicting && <Options label="统计口径" items={['特码', '平码', '全部'] as const} value={mode} change={setMode} />}
+      <Options label="统计口径" items={['特码', '平码', '全部'] as const} value={mode} change={setMode} />
       <small>{waiting ? '加载中…' : `${rows.length ? `${issue(rows[0])} 至 ${issue(rows.at(-1)!)} · ` : ''}共 ${rows.length} 期`}</small>
     </div>
+    {tab === '号码分析' && <section className="panel latest">
+      <div className="latestTitle">
+        <span><i />最新开奖</span>
+        <h1>{latest.year} 年第 {String(latest.period).padStart(3, '0')} 期</h1>
+        <small>{latest.date}</small>
+      </div>
+      <Balls draw={latest} />
+      <button className="link" onClick={() => setTab('历史开奖')}>历史开奖<ChevronRight size={16} /></button>
+    </section>}
     {gaps.length > 0 && <details className="notice"><summary>范围内有 {gaps.length} 个期号缺失或异常，连续统计已分段</summary>{gaps.join('、')}</details>}
     {history && <p className="note">{archiveYear && '早期档案仅供查询。'}号码筛选按「{mode}」匹配，开奖记录始终展示全部 7 个号码。</p>}
     <Suspense fallback={<div className="panel empty">加载图表中…</div>}>
       {waiting ? <div className="panel empty">{failed ? <button onClick={() => setRetry(retry + 1)}>加载失败，点击重试</button> : '正在读取年度数据…'}</div>
         : !rows.length ? <p className="panel empty">当前范围暂无记录。</p>
-        : predicting ? (rows.length < 30
-          ? <p className="panel empty">当前范围不足 30 期，无法推演。</p>
-          : <Forecast key={key} history={forecastHistory} sample={rows} n={n} select={select}
-            lookback={0} from={windowed ? Math.max(30, forecastHistory.length - +range) : 30}
-            testHistory={windowed ? forecastHistory : rows} testLookback={windowed ? +range : 0}
-            target={target} draws={comparableDraws} asOf={lookback} change={setAsOf}
-            span={span} setSpan={setSpan} />)
         : !data ? <Records key={key} rows={rows} mode={mode} />
         : tab === '号码分析' ? <Numbers key={key} {...{ data, n, select }} />
-        : tab === '组合分布' ? <Distribution data={data} />
-        : <Reference key={key} {...{ data, n, select }} />}
+        : <Distribution data={data} />}
     </Suspense>
   </>
 }

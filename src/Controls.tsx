@@ -2,7 +2,6 @@ import { Fragment, useMemo, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { ballsOf, issue, pad, type Draw, type Mode } from './model'
 import { colors } from './analysis/stats'
-import { Drop } from './Drop'
 import { Sheet, useSheet } from './Sheet'
 
 export function Options<T extends string>({ label, items, value, change }: {
@@ -92,25 +91,22 @@ export function Records({ rows, mode, selected }: { rows: Draw[]; mode: Mode; se
     : !filter.issueId || issue(d) === filter.issueId).reverse()
   const last = Math.max(0, Math.ceil(results.length / 10) - 1)
   const current = Math.min(page, last)
-  return <>
-    {!selected && <Drop rows={rows} />}
-    <section className="panel records">
-      <div className="heading">
-        <h2>{selected ? `${pad(selected)} 号出现记录` : '历史开奖'} <small>共 {results.length} 期</small></h2>
-        {!selected && <RecordFilter rows={rows} number={filter.number} issueId={filter.issueId}
-          change={next => { setFilter(next); jump(0) }} />}
-      </div>
-      {results.slice(current * 10, current * 10 + 10).map(d =>
-        <div key={issue(d)} className="record">
-          <div><strong>{issue(d)} 期</strong>{d.date && <small>{d.date}</small>}</div>
-          <Balls draw={d} highlight={number} />
-        </div>)}
-      {!results.length && <p className="empty">当前范围内没有匹配的开奖。</p>}
-      {last > 0 && <div className="pager">
-        <button aria-label="上一页" disabled={!current} onClick={() => jump(current - 1)}><ChevronLeft /></button>
-        {current + 1} / {last + 1}
-        <button aria-label="下一页" disabled={current === last} onClick={() => jump(current + 1)}><ChevronRight /></button>
-      </div>}
-    </section>
-  </>
+  return <section className="panel records">
+    <div className="heading">
+      <h2>{selected ? `${pad(selected)} 号出现记录` : '历史开奖'} <small>共 {results.length} 期</small></h2>
+      {!selected && <RecordFilter rows={rows} number={filter.number} issueId={filter.issueId}
+        change={next => { setFilter(next); jump(0) }} />}
+    </div>
+    {results.slice(current * 10, current * 10 + 10).map(d =>
+      <div key={issue(d)} className="record">
+        <div><strong>{issue(d)} 期</strong>{d.date && <small>{d.date}</small>}</div>
+        <Balls draw={d} highlight={number} />
+      </div>)}
+    {!results.length && <p className="empty">当前范围内没有匹配的开奖。</p>}
+    {last > 0 && <div className="pager">
+      <button aria-label="上一页" disabled={!current} onClick={() => jump(current - 1)}><ChevronLeft /></button>
+      {current + 1} / {last + 1}
+      <button aria-label="下一页" disabled={current === last} onClick={() => jump(current + 1)}><ChevronRight /></button>
+    </div>}
+  </section>
 }

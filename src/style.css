@@ -73,7 +73,7 @@ nav button[aria-current]::after { content: ""; position: absolute; bottom: -1px;
   border: 1px solid var(--line);
   border-radius: 18px;
 }
-.latest { margin-top: 28px; padding: 24px 30px; gap: clamp(28px, 5vw, 72px) }
+.latest { margin-top: 0; padding: 24px 30px; gap: clamp(28px, 5vw, 72px) }
 .latestTitle { border-right: 1px solid var(--line); padding-right: clamp(28px, 5vw, 72px) }
 .latestTitle span { gap: 7px; font-size: 13px; color: var(--accent); font-weight: 600 }
 .latestTitle i { width: 7px; height: 7px; border-radius: 100%; background: #12a089 }
@@ -100,6 +100,13 @@ h1 { margin: 4px 0 2px; font-size: 22px; font-weight: 680; white-space: nowrap; 
 .plus { color: #94a3ac; font-size: 22px; margin: 0 -6px 26px }
 .link { margin-left: auto; gap: 3px; font-weight: 550 }
 .filters { margin: 28px 0 16px; gap: 16px; flex-wrap: wrap }
+.filters.scope {
+  margin: 18px 0 16px;
+  padding: 14px 16px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
 .filters label, .custom, .pair { gap: 10px }
 .filters label { font-weight: 550 }
 .filters select, .filters .pick { min-width: 122px }
@@ -242,15 +249,28 @@ h1 { margin: 4px 0 2px; font-size: 22px; font-weight: 680; white-space: nowrap; 
   border-radius: 4px;
   background: #d5dee3;
 }
+.sheetCard:focus { outline: none }
 .sheetHead {
   display: grid;
-  grid-template-columns: 64px 1fr 64px;
+  grid-template-columns: 72px 1fr 72px;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
+  margin-bottom: 6px;
 }
-.sheetHead strong { text-align: center; font-size: 16px }
-.sheetHead button { min-height: 44px; color: var(--gray); font-weight: 550 }
-.sheetHead .sheetOk { color: var(--accent); font-weight: 650 }
+.sheetHead strong { text-align: center; font-size: 16px; font-weight: 650 }
+.sheetHead button {
+  justify-self: start;
+  align-self: center;
+  width: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.sheetHead .sheetOk { justify-self: end }
+.sheetHead button:focus { outline: none }
+.sheetHead button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; background: #eef7f6 }
 .sheetTabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

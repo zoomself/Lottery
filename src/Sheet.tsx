@@ -15,7 +15,9 @@ export function useSheet() {
     dialog,
     open: (from?: HTMLElement | null) => {
       opener.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
-      dialog.current?.showModal()
+      const node = dialog.current
+      node?.showModal()
+      node?.querySelector<HTMLElement>('.sheetCard')?.focus({ preventScroll: true })
     },
     close: () => {
       dialog.current?.close()
@@ -38,10 +40,10 @@ export function Sheet({ dialog, label, title, cancel = '取消', ok, onOk, onClo
   return createPortal(<dialog ref={dialog} className="sheet" aria-label={label}
     onCancel={e => { e.preventDefault(); onClose() }}
     onClick={e => { if (e.target === dialog.current) onClose() }}>
-    <div className={`sheetCard${wide ? ' wide' : ''}`}>
+    <div className={`sheetCard${wide ? ' wide' : ''}`} tabIndex={-1}>
       <i className="sheetHandle" />
       <div className="sheetHead">
-        <button type="button" onClick={onClose}>{cancel}</button>
+        <button type="button" className="sheetCancel" onClick={onClose}>{cancel}</button>
         <strong>{title}</strong>
         {ok ? <button type="button" className="sheetOk" onClick={() => { onOk?.(); onClose() }}>{ok}</button> : <span />}
       </div>
