@@ -1,0 +1,89 @@
+name: Update lottery data and publish Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 14 * * *'
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Recollect all years
+        type: boolean
+        default: false
+      year:
+        description: Recollect one year (optional)
+        type: string
+        required: false
+
+permissions: {}
+concurrency:
+  group: lottery-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.changes.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Sync archives
+        if: github.event_name != 'push'
+        env:
+          YEAR: ${{ inputs.year }}
+          FULL: ${{ inputs.full }}
+        run: |
+          if [[ -n "$YEAR" ]]; then
+            npm run sync -- --year="$YEAR"
+          elif [[ "$FULL" == "true" ]]; then
+            npm run sync -- --full
+          else
+            npm run sync
+          fi
+      - run: npm test
+      - id: changes
+        run: |
+          git add -- public/data
+          if ! git diff --cached --quiet || [[ "$GITHUB_EVENT_NAME" != "schedule" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: npm run build
+        if: steps.changes.outputs.publish == 'true'
+      - name: Commit validated data
+        if: github.event_name != 'push' && steps.changes.outputs.publish == 'true'
+        run: |
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Update lottery draw archives"
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.changes.outputs.publish == 'true'
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
