@@ -9,7 +9,7 @@ export type Page = { recordList?: Source[]; pager: { pageNum: number; start: num
 // Only skip verified source defects. If corrected upstream they are ingested normally.
 const duplicates = new Set(['1/2019/18'])
 
-function parse(row: Source, type: Region, year: number): Draw {
+export function readDraw(row: Source, type: Region, year: number): Draw {
   const { period, lotteryTime } = row
   const balls = row.numberList.map(b => ({
     n: Number(b.number), color: b.color, zodiac: b.shengXiao, element: b.wuXing,
@@ -23,6 +23,16 @@ function parse(row: Source, type: Region, year: number): Draw {
   const match = /^(\d{4})年(\d{2})月(\d{2})日$/.exec(lotteryTime)
   const date = match && +match[1] === year ? match.slice(1).join('-') : null
   return { type, year, period, date, balls }
+}
+
+export function cleanDates(draws: Draw[]) {
+  const dates = draws.map(d => d.date)
+  for (const [i, draw] of draws.entries()) {
+    const date = draw.date
+    if (date && (dates.indexOf(date) !== dates.lastIndexOf(date) ||
+        (dates[i - 1] ?? '') >= date || (dates[i + 1] ?? '9999') <= date)) draw.date = null
+  }
+  return draws
 }
 
 export function missing(draws: Draw[]) {
@@ -51,7 +61,7 @@ export async function collect(type: Region, year: number, load: (page: number) =
         console.warn(`隔离重复号码记录 ${key}`)
         continue
       }
-      const draw = parse(row, type, year)
+      const draw = readDraw(row, type, year)
       const old = found.get(draw.period)
       if (old && JSON.stringify(old) !== JSON.stringify(draw)) throw new Error(`期号冲突 ${draw.period}`)
       found.set(draw.period, draw)
@@ -63,13 +73,7 @@ export async function collect(type: Region, year: number, load: (page: number) =
     }
   }
   if (previous.some(d => !found.has(d.period))) throw new Error('重采缺失旧记录')
-  const draws = [...found.values()].sort((a, b) => a.period - b.period)
-  const dates = draws.map(d => d.date)
-  for (const [i, draw] of draws.entries()) {
-    const date = draw.date
-    if (date && (dates.indexOf(date) !== dates.lastIndexOf(date) ||
-        (dates[i - 1] ?? '') >= date || (dates[i + 1] ?? '9999') <= date)) draw.date = null
-  }
+  const draws = cleanDates([...found.values()].sort((a, b) => a.period - b.period))
   if (incremental && latest && missing(draws).some(n => n > latest)) throw new Error('新增期号不连续，请按年份重新采集')
   return draws
 }

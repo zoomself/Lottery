@@ -4,8 +4,15 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '36 13 * * *'
-    - cron: '30 0 * * *'
+    # GitHub 定时经常晚几个小时。北京时间从开奖前扫到次日凌晨，准点或延后都能补上当天开奖。
+    - cron: '36 16-23 * * *'
+      timezone: Asia/Shanghai
+    - cron: '36 0-3 * * *'
+      timezone: Asia/Shanghai
+    - cron: '30 8 * * *'
+      timezone: Asia/Shanghai
+    - cron: '36 14 * * *'
+      timezone: Asia/Shanghai
   workflow_dispatch:
     inputs:
       full:

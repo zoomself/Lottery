@@ -7,6 +7,7 @@ import { IssuePicker, Picker } from './Picker'
 import { Sheet, useSheet } from './Sheet'
 import { Numbers } from './Numbers'
 import { Distribution } from './Distribution'
+import { refreshYears, withLatest } from './live'
 
 const tabs = ['号码分析', '组合分布', '历史开奖'] as const
 const icons = [ChartSpline, ChartColumn, History]
@@ -26,10 +27,15 @@ function loadYears(type: Region, years: YearInfo[]) {
       files.set(path, get<Draw[]>(path).then(rows => {
         if (rows.length !== info.count || rows.some(d => d.type !== type || d.year !== info.year)) throw new Error('索引不一致')
         return rows
-      }).catch(error => { files.delete(path); throw error }))
+      }).catch(async error => {
+        files.delete(path)
+        const live = await withLatest(type, [info], [[]])
+        if (live.pages[0]?.length) return live.pages[0]!
+        throw error
+      }))
     }
     return files.get(path)!
-  }))
+  })).then(async pages => (await withLatest(type, years, pages)).pages)
 }
 function recent(years: YearInfo[], count: number) {
   let total = 0
@@ -40,11 +46,11 @@ function recent(years: YearInfo[], count: number) {
   })
 }
 async function load(type: Region): Promise<Archive> {
-  if (cache.has(type)) return cache.get(type)!
   const years = (await get<Index>('index.json'))[type]
   if (!years.length) throw new Error('暂无数据')
-  const draws = (await loadYears(type, recent(years, 100))).reverse().flat()
-  const archive = { years, draws }
+  const pages = await loadYears(type, recent(years, 100))
+  const draws = pages.flat().sort((a, b) => a.year - b.year || a.period - b.period)
+  const archive = { years: refreshYears(years, draws), draws }
   cache.set(type, archive)
   return archive
 }
@@ -112,7 +118,7 @@ function RegionView({ type, tab, setTab }: {
         <p>来自 49208.com 的历史记录，非实时开奖。每期前 6 个为平码，最后 1 个为特码。生肖、波色、五行按当期开奖记录展示。</p>
         <p>打开页面默认只统计澳门彩票。切换彩种后，最新开奖、图表和历史记录都只显示当前彩种。香港 2002 年 7 月才改用 49 个号码，2002 年及以前仅供历史查询。重复或乱序的日期可能不显示，期次以年份和期号排序。</p>
         <p>统计范围放在页面上方，号码分析、组合分布和历史开奖共用这一范围。出现率是所选号码出现的期数占样本期数的比例。遗漏只计算选定范围内连续未出现的期数，含首尾；缺期会中断连续统计。滚动出现率按每个完整窗口计算。</p>
-        <p>更新时间表示最近一期所在数据文件的变更时间（北京时间）。历史统计不代表未来开奖结果。</p>
+        <p>打开页面时会向源站核对最近开奖，有新的一期就先显示在页面上。站内档案仍由自动采集写入。更新时间表示最近一次写入或核对到的时间（北京时间）。历史统计不代表未来开奖结果。</p>
         <p>仅供历史统计，不代表未来开奖结果。</p>
       </div>
     </Sheet>
